@@ -4,12 +4,10 @@ An [Aurral](https://github.com/lklynet/aurral) plugin that runs your own scripts
 
 Use it to tag new albums with beets, kick off a media server scan, post to a chat service, write a log, or anything else a script can do.
 
-> Aurral plugins are in beta, and Aurral can change how they work in any release. Check this plugin still works after you update Aurral.
-
 ## Requirements
 
-- Aurral with plugins: a page at **Settings > Plugins**. No stable release has them yet (the latest, v2.13.0, doesn't), so use the nightly image, `ghcr.io/lklynet/aurral:nightly`, until the next release.
-- Scripts that are executable files (`chmod +x`) and start with a shebang line such as `#!/bin/sh`. The Aurral Docker image includes `sh`, `bash`, `python3`, `node`, and `ffmpeg`.
+- Aurral with **Settings > Plugins** and plugin API 1. Scripts v2.0.1 works with stable Aurral v3.2.0.
+- Executable scripts (`chmod +x`) with a shebang such as `#!/bin/sh`. The interpreter and any tools the scripts call must be available inside the Aurral container.
 
 ## Install
 
@@ -28,11 +26,11 @@ Use it to tag new albums with beets, kick off a media server scan, post to a cha
    https://github.com/Collinlong1/Aurral-Script-Plugin
    ```
 
-   Or copy `manifest.json` and `index.js` into `/config/plugins/scripts` and reopen **Settings > Plugins**.
+   Aurral installs from the latest release ZIP. You can also extract `manifest.json` and `index.js` from that ZIP into `/config/plugins/scripts` and reopen **Settings > Plugins**.
 
 3. **Set it up.** Open **Settings > Plugins > Scripts**:
    - Set **Scripts folder** to the folder as Aurral sees it, for example `/scripts`.
-   - Under each event, list the scripts to run, separated by commas, for example `tag.sh, scan.py`. Leave an event blank to run nothing for it.
+   - Under each event, list the scripts to run, separated by commas, for example `tag.sh, scan.py`. The plugin uses up to ten entries per event. Leave an event blank to skip it.
    - Turn the plugin on.
 
 4. **Test it.** Select **Test**. It lists the scripts in your folder, so you can copy their names into the event fields, and flags any problems:
@@ -41,8 +39,6 @@ Use it to tag new albums with beets, kick off a media server scan, post to a cha
    - scripts in the folder that no event uses
 
    To also run each listed script once with sample values, turn on **Test runs the scripts** first. The scripts then get the event `scriptTest`.
-
-   Aurral's settings fields are plain text boxes, so the plugin can't fill them in or offer a dropdown. **Test** is the way to see what's there.
 
 ## The switches under "Adds"
 
@@ -62,12 +58,12 @@ Here, the small **Event** under each name is Aurral's label for a message it sen
 
 | Under Adds          | Aurral sends it when                          | Runs the scripts listed under                                                  |
 | ------------------- | --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `notification`      | Aurral sends any notification                 | Discover updated, Flow finished, Request made, Request available, Artist added |
+| `notification`      | Aurral emits a supported notification event   | Discover updated, Flow finished, Request made, Request available, Artist added |
 | `download.finished` | Aurral adds a downloaded track to the Library | Track added                                                                    |
 
 Turning one off stops Aurral sending that message to the plugin, so every script listed under the settings in its row stops running, with no error.
 
-Aurral shows these switches for every plugin, so you can turn off part of a plugin that does several unrelated things. This plugin doesn't need them. To stop scripts running for one event, clear that event's script list instead.
+To skip just one of the script events below, clear its script list.
 
 ## Events
 
@@ -92,17 +88,17 @@ Each value arrives two ways: as an environment variable, and in one JSON object 
 | `AURRAL_MESSAGE`     | `message`    | A ready-made sentence, for example `Album available: Hits by Band`            |
 | `AURRAL_ARTIST_NAME` | `artistName` | The artist                                                                    |
 | `AURRAL_ALBUM_NAME`  | `albumName`  | The album                                                                     |
-| `AURRAL_ALBUM_PATH`  | `albumPath`  | The album's folder. Track added, and Request available when the folder exists |
+| `AURRAL_ALBUM_PATH`  | `albumPath`  | Track's parent folder, or the matching Library folder for Request available |
 | `AURRAL_TRACK_NAME`  | `trackName`  | The track, for Track added                                                    |
 | `AURRAL_PATH`        | `path`       | The track's file, for Track added                                             |
 | `AURRAL_USERNAME`    | `username`   | Who requested the album or added the artist                                   |
-| `AURRAL_USER_ID`     | `userId`     | Always empty. Aurral only passes plugins the username                         |
+| `AURRAL_USER_ID`     | `userId`     | Empty on live events. Test mode supplies a sample value                         |
 | `AURRAL_FLOW_NAME`   | `flowName`   | The flow, for Flow finished and Discover updated                              |
 | `AURRAL_FLOW_PATH`   | `flowPath`   | The flow's media path, for Flow finished                                      |
 
-Paths are as Aurral sees them inside its container.
+Paths are as Aurral sees them inside its container. For **Request available**, the plugin looks for the album under `Artist/Album` inside the configured Library folder. `AURRAL_ALBUM_PATH` is empty if that lookup finds no match.
 
-Besides these, a script sees only `PATH`, `HOME`, `LANG`, `LC_ALL`, `TZ`, and `TMPDIR`, so secrets in Aurral's environment stay out of it. It starts from the scripts folder, without a shell, and takes no arguments. If a script needs fixed arguments, call it from a small wrapper script.
+The plugin forwards only `PATH`, `HOME`, `LANG`, `LC_ALL`, `TZ`, and `TMPDIR` from Aurral's environment, along with the event variables above. It starts the executable from the scripts folder with no arguments. If a script needs fixed arguments, call it from a small wrapper script.
 
 ### Examples
 
@@ -127,15 +123,15 @@ The scripts folder is mounted read-only in the example above, so write files som
 ## Success, failure, and timeouts
 
 - A script **succeeds** when it exits with code `0` before its timeout.
-- **Timeout** is 60 seconds unless you set **Timeout (seconds)**, up to 3600. When it passes, the script and every process it started are stopped.
+- **Timeout** is 60 seconds unless you set **Timeout (seconds)**, up to 3600. When the timeout expires, the plugin terminates the script's process group. Test runs are capped at 25 seconds per script.
 - A **failure** is logged in Aurral's log under `plugin:scripts` with the exit code and the end of the script's output. If it fails within about 7 seconds, it also shows as the plugin's last error on its page.
 - **Failed scripts aren't retried.** Aurral doesn't retry plugin events.
-- Each run's **full output** is saved in the plugin's data folder (`/config/plugin-data/scripts/logs`). The last 50 are kept.
-- Scripts run **in the background**, so a slow script never holds Aurral up. Several scripts for one event run at the same time.
+- Script output is saved in the plugin's data folder (usually `/config/plugin-data/scripts/logs`). The plugin keeps up to 50 recent log files.
+- Scripts for an event run concurrently. The plugin waits up to about seven seconds for their results. Scripts still running after that continue in the background.
 
 ## Security
 
-A script runs with Aurral's permissions, so it can read and change anything Aurral can. Only admins can install and set up plugins. The plugin runs only files inside the scripts folder, and refuses any name or symlink that leads outside it. Mount the folder read-only.
+A script runs with Aurral's permissions, so it can read and change anything Aurral can. Only admins can install and set up plugins. The plugin accepts executable files whose resolved paths are inside the scripts folder. Mount that folder read-only and run scripts you trust. Script output can contain private data and is recorded in logs.
 
 ## License
 
