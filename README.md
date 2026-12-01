@@ -23,7 +23,7 @@ Use it to tag new albums with beets, kick off a media server scan, post to a cha
 2. **Install the plugin.** In **Settings > Plugins**, paste this link under **Install from a link**, select **Check**, then install:
 
    ```
-   https://github.com/Collinlong1/Aurral-Script-Plugin
+   https://github.com/Collin12-bit/aurral-scripts
    ```
 
    Aurral installs from the latest release ZIP. You can also extract `manifest.json` and `index.js` from that ZIP into `/config/plugins/scripts` and reopen **Settings > Plugins**.
