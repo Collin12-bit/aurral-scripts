@@ -6,7 +6,7 @@ Use it to tag new albums with beets, kick off a media server scan, post to a cha
 
 ## Requirements
 
-- Aurral with **Settings > Plugins** and plugin API 1. Scripts v2.0.1 works with stable Aurral v3.2.0.
+- Aurral with **Settings > Plugins** and plugin API 1. Scripts v2.0.2 works with stable Aurral v3.2.0.
 - Executable scripts (`chmod +x`) with a shebang such as `#!/bin/sh`. The interpreter and any tools the scripts call must be available inside the Aurral container.
 
 ## Install
