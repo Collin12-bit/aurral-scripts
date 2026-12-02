@@ -3,7 +3,7 @@
   "name": "Scripts",
   "version": "2.0.2",
   "api": 1,
-  "description": "Runs your scripts when things happen in Aurral. Keep both switches under Adds on. Leave an event's scripts blank to skip it.",
+  "description": "Runs your scripts when things happen in Aurral. Leave an event's scripts blank to skip it.",
   "repository": "https://github.com/Collin12-bit/aurral-scripts",
   "uses": [
     "Executables in your scripts folder",
