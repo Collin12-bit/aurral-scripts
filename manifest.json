@@ -1,7 +1,7 @@
 {
   "id": "scripts",
   "name": "Scripts",
-  "version": "2.0.2",
+  "version": "2.0.3",
   "api": 1,
   "description": "Runs your scripts when things happen in Aurral. Leave an event's scripts blank to skip it.",
   "repository": "https://github.com/Collin12-bit/aurral-scripts",
